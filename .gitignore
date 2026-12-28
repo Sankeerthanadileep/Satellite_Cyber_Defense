@@ -1,0 +1,29 @@
+# Python environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Dataset files
+data/raw/telemanom/
+*.parquet
+*.h5
+
+# Secrets and credentials
+.streamlit/secrets.toml
+.env
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
