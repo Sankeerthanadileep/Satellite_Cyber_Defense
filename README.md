@@ -93,3 +93,5 @@ GitHub Actions will be used for Continuous Integration, including automated test
 ## Project Status
 
 The project is under development. Individual components are being integrated into a unified satellite cyber defense application.
+
+ORBITGUARD – Live Deployment
