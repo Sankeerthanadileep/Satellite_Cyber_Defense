@@ -4,3 +4,7 @@ scipy
 scikit-learn
 matplotlib
 pytest
+streamlit
+plotly
+pyarrow
+huggingface_hub

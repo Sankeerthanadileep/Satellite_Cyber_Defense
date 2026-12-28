@@ -3,12 +3,32 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from huggingface_hub import hf_hub_download
 
 
 class SatelliteDatasetLoader:
 
+    REPO_ID = "appleparan/telemanom"
+
     def __init__(self, dataset_path="data/raw/telemanom/data"):
         self.dataset_path = Path(dataset_path)
+
+    def resolve_file(self, local_path, remote_filename):
+
+        # Use local dataset if it already exists
+        if local_path.exists():
+            return local_path
+
+        # Otherwise download the required file from Hugging Face
+        print(f"Downloading dataset file: {remote_filename}")
+
+        downloaded_path = hf_hub_download(
+            repo_id=self.REPO_ID,
+            filename=remote_filename,
+            repo_type="dataset"
+        )
+
+        return Path(downloaded_path)
 
     def parse_list(self, value):
 
@@ -36,16 +56,20 @@ class SatelliteDatasetLoader:
 
     def load_channel(self, channel_id="P-1"):
 
-        train_path = self.dataset_path / "train" / f"{channel_id}.parquet"
-        test_path = self.dataset_path / "test" / f"{channel_id}.parquet"
-        labels_path = self.dataset_path / "labeled_anomalies.parquet"
+        train_path = self.resolve_file(
+            self.dataset_path / "train" / f"{channel_id}.parquet",
+            f"data/train/{channel_id}.parquet"
+        )
 
-        for path in [train_path, test_path, labels_path]:
+        test_path = self.resolve_file(
+            self.dataset_path / "test" / f"{channel_id}.parquet",
+            f"data/test/{channel_id}.parquet"
+        )
 
-            if not path.exists():
-                raise FileNotFoundError(
-                    f"Dataset file not found: {path}"
-                )
+        labels_path = self.resolve_file(
+            self.dataset_path / "labeled_anomalies.parquet",
+            "data/labeled_anomalies.parquet"
+        )
 
         train_df = pd.read_parquet(train_path)
         test_df = pd.read_parquet(test_path)
@@ -96,7 +120,7 @@ class SatelliteDatasetLoader:
                 or end >= len(test_values)
             ):
                 raise ValueError(
-                    f"Invalid anomaly interval: {(start, end)}"
+                    f"Invalid annotation interval: {(start, end)}"
                 )
 
         return {
