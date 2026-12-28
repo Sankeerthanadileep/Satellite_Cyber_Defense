@@ -732,7 +732,7 @@ overview_tab, telemetry_tab, investigation_tab, risk_tab, response_tab = st.tabs
 
 with overview_tab:
 
-    st.markdown("### SATELLITE TELEMETRY MONITORING")
+    st.markdown("### ORBITGUARD — SATELLITE TELEMETRY MONITORING")
 
     st.caption(
         "Historical P-1 telemetry with NASA benchmark anomaly intervals."
