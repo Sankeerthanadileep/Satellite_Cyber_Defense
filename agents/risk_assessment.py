@@ -1,7 +1,26 @@
+import math
+from numbers import Real
+
+
 class RiskAssessmentAgent:
 
     def __init__(self):
         self.agent_name = "Risk Assessment Agent"
+
+    @staticmethod
+    def _validate_number(value, field_name):
+
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError(
+                f"{field_name} must be a valid numeric value."
+            )
+
+        if not math.isfinite(float(value)):
+            raise ValueError(
+                f"{field_name} must be finite."
+            )
+
+        return float(value)
 
     def assess(self, investigation_report):
 
@@ -11,69 +30,183 @@ class RiskAssessmentAgent:
         if investigation_report.get("status") != "investigation_completed":
             raise ValueError("Investigation is incomplete.")
 
+        if not investigation_report.get("channel_id"):
+            raise ValueError("Missing channel ID.")
+
+        if not investigation_report.get("spacecraft"):
+            raise ValueError("Missing spacecraft information.")
+
         results = investigation_report.get(
-            "investigation_results", []
+            "investigation_results"
         )
 
-        if not results:
+        if not isinstance(results, list) or not results:
             raise ValueError("No investigation results available.")
 
         assessments = []
 
         for result in results:
 
-            outcome = result.get("investigation_outcome")
-            indicators = result.get("indicators", [])
-            causes = result.get("possible_causes", [])
+            if not isinstance(result, dict):
+                raise ValueError("Invalid investigation result.")
+
+            required_fields = [
+                "channel_id",
+                "spacecraft",
+                "sequence_number",
+                "investigation_outcome",
+                "indicators",
+                "possible_causes"
+            ]
+
+            for field in required_fields:
+
+                if field not in result:
+                    raise ValueError(
+                        f"Missing investigation field: {field}"
+                    )
+
+            outcome = result["investigation_outcome"]
+            indicators = result["indicators"]
+            causes = result["possible_causes"]
+
+            if not isinstance(outcome, str) or not outcome:
+                raise ValueError("Invalid investigation outcome.")
+
+            if not isinstance(indicators, list):
+                raise ValueError("Indicators must be a list.")
+
+            if not all(
+                isinstance(item, str) for item in indicators
+            ):
+                raise ValueError("Invalid anomaly indicators.")
+
+            if not isinstance(causes, list):
+                raise ValueError("Possible causes must be a list.")
+
+            if not all(
+                isinstance(item, str) for item in causes
+            ):
+                raise ValueError("Invalid possible causes.")
+
+            sequence_number = result["sequence_number"]
+
+            if (
+                isinstance(sequence_number, bool)
+                or not isinstance(sequence_number, int)
+                or sequence_number < 1
+            ):
+                raise ValueError("Invalid sequence number.")
+
             z_score = result.get("z_score")
 
+            if z_score is not None:
+
+                z_score = self._validate_number(
+                    z_score,
+                    "Z-score"
+                )
+
+                if z_score < 0:
+                    raise ValueError("Z-score cannot be negative.")
+
+            confirmed = result.get(
+                "confirmed_cyberattack",
+                False
+            )
+
+            if not isinstance(confirmed, bool):
+                raise ValueError(
+                    "confirmed_cyberattack must be boolean."
+                )
+
+            # ----------------------------------------
+            # 1. Initialize transparent risk scoring
+            # ----------------------------------------
+
             score = 0
+
+            score_breakdown = {
+                "statistical_deviation": 0,
+                "persistent_anomaly": 0,
+                "security_investigation": 0,
+                "sensor_fault_candidate": 0,
+                "constant_anomaly": 0
+            }
+
             reasons = []
 
-            # 1. Statistical deviation assessment
+            # ----------------------------------------
+            # 2. Statistical deviation assessment
+            # ----------------------------------------
 
             if z_score is not None:
 
                 if z_score >= 6:
-                    score += 40
+
+                    score_breakdown[
+                        "statistical_deviation"
+                    ] = 40
+
                     reasons.append(
                         "Extremely unusual statistical deviation."
                     )
 
                 elif z_score >= 3:
-                    score += 25
+
+                    score_breakdown[
+                        "statistical_deviation"
+                    ] = 25
+
                     reasons.append(
                         "Significant statistical deviation."
                     )
 
                 else:
+
                     reasons.append(
                         "Statistical deviation is below the "
                         "configured investigation threshold."
                     )
 
-            # 2. Investigation outcome
+            # ----------------------------------------
+            # 3. Investigation outcome assessment
+            # ----------------------------------------
 
-            if outcome == "requires_security_investigation":
+            persistent_detected = (
+                outcome == "persistent_anomaly_requires_investigation"
+                or "Persistent anomalous interval" in indicators
+            )
 
-                score += 10
+            if persistent_detected:
 
-                reasons.append(
-                    "Investigation identified behaviour "
-                    "requiring additional security review."
-                )
+                # Persistence is counted only once,
+                # even if both the outcome and indicator
+                # describe the same observation.
 
-            elif outcome == "persistent_anomaly_requires_investigation":
-
-                score += 15
+                score_breakdown[
+                    "persistent_anomaly"
+                ] = 20
 
                 reasons.append(
                     "Persistent anomalous behaviour detected."
                 )
 
+            elif outcome == "requires_security_investigation":
+
+                score_breakdown[
+                    "security_investigation"
+                ] = 10
+
+                reasons.append(
+                    "Additional security investigation is required."
+                )
+
             elif outcome == "sensor_fault_candidate":
 
-                score += 10
+                score_breakdown[
+                    "sensor_fault_candidate"
+                ] = 10
 
                 reasons.append(
                     "Possible sensor fault requires examination."
@@ -86,19 +219,15 @@ class RiskAssessmentAgent:
                     "for a definitive conclusion."
                 )
 
-            # 3. Additional anomaly indicators
-
-            if "Persistent anomalous interval" in indicators:
-
-                score += 10
-
-                reasons.append(
-                    "Anomaly persists across an extended interval."
-                )
+            # ----------------------------------------
+            # 4. Additional independent indicators
+            # ----------------------------------------
 
             if "Constant anomaly interval" in indicators:
 
-                score += 10
+                score_breakdown[
+                    "constant_anomaly"
+                ] = 15
 
                 reasons.append(
                     "Telemetry values remain constant "
@@ -106,7 +235,7 @@ class RiskAssessmentAgent:
                 )
 
             # Reconstruction error availability alone
-            # does not increase risk. Its magnitude needs
+            # does not increase risk. Its magnitude requires
             # model-specific calibration.
 
             if "LSTM reconstruction error available" in indicators:
@@ -116,9 +245,18 @@ class RiskAssessmentAgent:
                     "for further analysis."
                 )
 
-            score = min(score, 100)
+            # ----------------------------------------
+            # 5. Calculate final risk score
+            # ----------------------------------------
 
-            # 4. Determine risk level
+            score = min(
+                sum(score_breakdown.values()),
+                100
+            )
+
+            # ----------------------------------------
+            # 6. Determine risk level and priority
+            # ----------------------------------------
 
             if score >= 80:
 
@@ -140,19 +278,31 @@ class RiskAssessmentAgent:
                 risk_level = "LOW"
                 priority = "MONITOR"
 
-            # 5. Operational attention
+            # ----------------------------------------
+            # 7. Determine operational attention
+            # ----------------------------------------
 
             if risk_level in ["CRITICAL", "HIGH"]:
 
-                attention = "Immediate human review recommended."
+                attention = (
+                    "Immediate human review recommended."
+                )
 
             elif risk_level == "MEDIUM":
 
-                attention = "Further investigation recommended."
+                attention = (
+                    "Further investigation recommended."
+                )
 
             else:
 
-                attention = "Continue telemetry monitoring."
+                attention = (
+                    "Continue telemetry monitoring."
+                )
+
+            # ----------------------------------------
+            # 8. Store assessment
+            # ----------------------------------------
 
             assessments.append({
 
@@ -160,7 +310,7 @@ class RiskAssessmentAgent:
 
                 "spacecraft": result["spacecraft"],
 
-                "sequence_number": result["sequence_number"],
+                "sequence_number": sequence_number,
 
                 "risk_score": score,
 
@@ -170,19 +320,23 @@ class RiskAssessmentAgent:
 
                 "z_score": z_score,
 
+                "score_breakdown": score_breakdown,
+
                 "assessment_reasons": reasons,
 
                 "possible_causes": causes,
 
-                "confirmed_cyberattack": result.get(
-                    "confirmed_cyberattack", False
-                ),
+                "confirmed_cyberattack": confirmed,
 
                 "operational_attention": attention,
 
                 "requires_safety_validation": True
 
             })
+
+        # --------------------------------------------
+        # 9. Return risk assessment report
+        # --------------------------------------------
 
         return {
 
