@@ -38,7 +38,7 @@ class SatelliteDatasetLoader:
 
         train_path = self.dataset_path / "train" / f"{channel_id}.parquet"
         test_path = self.dataset_path / "test" / f"{channel_id}.parquet"
-        labels_path = self.dataset_path / "labeled_anomalies.parquet"
+        labels_path = self.dataset_path / "labeled_anomalies.csv"
 
         for path in [train_path, test_path, labels_path]:
 
@@ -49,7 +49,7 @@ class SatelliteDatasetLoader:
 
         train_df = pd.read_parquet(train_path)
         test_df = pd.read_parquet(test_path)
-        labels_df = pd.read_parquet(labels_path)
+        labels_df = pd.read_csv(labels_path)
 
         train_values = train_df["value"].to_numpy(dtype=float)
         test_values = test_df["value"].to_numpy(dtype=float)
